@@ -59,6 +59,23 @@ public class MuseumConfig
 
 The operator `??=` means "if `_instance` is null, create a new object and assign it; otherwise do nothing". At the end of the program `ReferenceEquals(config, MuseumConfig.Instance)` returns `True`, confirming that both references point to the same object in memory.
 
+```mermaid
+classDiagram
+    class MuseumConfig {
+        -MuseumConfig _instance$
+        +string MuseumName
+        +decimal BasePrice
+        -MuseumConfig()
+        +MuseumConfig Instance$
+    }
+
+    MuseumConfig --> MuseumConfig : _instance (the only object)
+    Program ..> MuseumConfig : Instance
+    PriceCalculator ..> MuseumConfig : Instance.BasePrice
+```
+
+In the diagram the underlined members are static. The constructor has the `-` sign (private), so the clients `Program` and `PriceCalculator` cannot create the object themselves and can only reach it through the static property `Instance`. The arrow from `MuseumConfig` to itself shows that the class keeps a reference to its own single instance.
+
 ## Prototype
 
 This pattern allows an object to create a copy of itself. Instead of filling in all fields from scratch, the caller takes an existing object, calls `Clone()`, and receives a new object with the same data. After that the caller can change only the fields that need to differ, leaving the original untouched.
@@ -85,6 +102,25 @@ public class Ticket
 
 In `Program.cs` the first sold ticket (Ana, Standard, 100 MDL) is cloned, and the clone's visitor name is changed to "Ana (copy for archive)". The original ticket stays unchanged. `ReferenceEquals(original, clone)` returns `False`, proving that the clone is a separate object in memory, not a reference to the original.
 
+```mermaid
+classDiagram
+    class Ticket {
+        +string Visitor
+        +string Discount
+        +decimal Price
+        +Ticket(string visitor, string discount, decimal price)
+        +Clone() Ticket
+        +ToString() string
+    }
+    note for Ticket "Clone() returns new Ticket(Visitor, Discount, Price)"
+
+    Ticket ..> Ticket : Clone() creates a copy
+    TicketService ..> Ticket : creates the original
+    Program ..> Ticket : original.Clone()
+```
+
+The diagram shows that `TicketService` creates the original ticket during a sale, and `Program` does not call the constructor again to get a copy. It asks the existing ticket to copy itself through `Clone()`, which is shown by the arrow from `Ticket` to itself.
+
 ## Abstract Factory
 
 This pattern provides an interface for creating a family of related objects without specifying their concrete classes. Unlike Factory Method, which creates a single object, Abstract Factory creates a coordinated set of objects that belong together.
@@ -102,6 +138,47 @@ public interface ISeasonFactory
 `RegularSeasonFactory` creates `NoDiscount` (the price stays at 100 MDL) and a standard greeting "Welcome, Elena!". `NightMuseumFactory` creates `NightDiscount` (the price is multiplied by 0.6, giving a 40% discount) and a special greeting "Welcome to Museum Night, Petru! Special program tonight.".
 
 The function `ServeVisitor` in `Program.cs` accepts a name and an `ISeasonFactory`. It calls `factory.CreateDiscount()` and `factory.CreateGreeting()` without knowing which season is active. The discount and the greeting are always consistent because they come from the same factory. To add a new season, for example "Open Day" with a 100% discount, one would create a new discount class in the `Pricing` folder and a new factory class in the `Factories` folder. No existing classes would need to change.
+
+```mermaid
+classDiagram
+    class ISeasonFactory {
+        <<interface>>
+        +CreateDiscount() IDiscount
+        +CreateGreeting(string visitor) string
+    }
+    class RegularSeasonFactory {
+        +CreateDiscount() IDiscount
+        +CreateGreeting(string visitor) string
+    }
+    class NightMuseumFactory {
+        +CreateDiscount() IDiscount
+        +CreateGreeting(string visitor) string
+    }
+    class IDiscount {
+        <<interface>>
+        +string Name
+        +Apply(decimal price) decimal
+    }
+    class NoDiscount {
+        +string Name
+        +Apply(decimal price) decimal
+    }
+    class NightDiscount {
+        +string Name
+        +Apply(decimal price) decimal
+    }
+
+    ISeasonFactory <|.. RegularSeasonFactory
+    ISeasonFactory <|.. NightMuseumFactory
+    IDiscount <|.. NoDiscount
+    IDiscount <|.. NightDiscount
+    RegularSeasonFactory ..> NoDiscount : creates
+    NightMuseumFactory ..> NightDiscount : creates
+    Program ..> ISeasonFactory : ServeVisitor()
+    Program ..> IDiscount : uses
+```
+
+The client `Program` is connected only to the two interfaces, `ISeasonFactory` and `IDiscount`. It never refers to `NoDiscount`, `NightDiscount` or the concrete factories directly. Each concrete factory is connected to the products of its own family: the regular season creates `NoDiscount` and the museum night creates `NightDiscount`, so a discount from one season can never be mixed with a greeting from another.
 
 ## Result
 
