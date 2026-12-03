@@ -1,0 +1,8 @@
+﻿PASS Observer_NotifiesBothSubscribers
+PASS Observer_UnsubscribesAndResubscribes
+PASS Command_UndoRestoresTicketsAndRevenue
+PASS Command_OnlySuccessfulSalesEnterLifoHistory
+PASS Mediator_ForwardsSuccessfulChangesToAdmission
+PASS Mediator_SuppressesUpdatesForRejectedChanges
+PASS Integration_CommandMediatorAndObserversUseLab2Patterns
+7/7 passed
